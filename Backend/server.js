@@ -2,6 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const multer = require("multer");
+const mongoose = require("mongoose");
 const connectDB = require("./database/db");
 const threatController = require("./controllers/threatController");
 const authController = require("./controllers/authController");
@@ -91,6 +92,20 @@ connectDB();
 app.use(cors(corsOptions));
 app.use(express.json());
 
+const requireDB = (req, res, next) => {
+	if (mongoose.connection.readyState !== 1) {
+		return res.status(503).json({ error: "Database temporarily unavailable" });
+	}
+	return next();
+};
+
+app.get("/api/health", (req, res) => {
+	const dbConnected = mongoose.connection.readyState === 1;
+	res.json({ status: dbConnected ? "ok" : "degraded", db: dbConnected });
+});
+
+app.use("/api", requireDB);
+
 app.post("/api/auth/register", authController.register);
 app.post("/api/auth/login", authController.login);
 app.post("/api/auth/logout", authMiddleware, authController.logout);
@@ -108,7 +123,6 @@ app.get("/api/area-threat-intelligence", authMiddleware, threatController.getAre
 app.get("/api/history", authMiddleware, threatController.getHistory);
 app.get("/api/stats", authMiddleware, threatController.getStats);
 app.delete("/api/history", authMiddleware, threatController.deleteHistory);
-app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`sentinelAI backend API running on port ${PORT}`));
